@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Kokoro TTS Pro</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 600px;
+            margin: auto;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: grid;
+            gap: 10px;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .actions {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #status {
+            margin-top: 15px;
+            color: #666;
+            font-size: 14px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>🎛️ Kokoro TTS (Web Audio API)</h2>
+
+    <textarea
+        id="text">Hello, this is a streaming TTS demo powered by Kokoro. We are using Web Audio API for seamless gapless playback!</textarea>
+
+    <div class="controls">
+        <div>
+            <label>Language (语言):</label><br>
+            <select id="lang" style="width:100%" onchange="updateVoices()">
+                <option value="a">🇺🇸 English (American)</option>
+                <option value="b">🇬🇧 English (British)</option>
+                <option value="z">🇨🇳 Chinese (ZH-v1.1)</option>
+            </select>
+        </div>
+        <div>
+            <label>Voice (发音人):</label><br>
+            <select id="voice" style="width:100%">
+            </select>
+        </div>
+        <div>
+            <label>Speed: <span id="speedVal">1.0</span></label><br>
+            <input type="range" id="speed" min="0.5" max="2.0" value="1.0" step="0.1" style="width:100%"
+                oninput="document.getElementById('speedVal').innerText = this.value">
+        </div>
+    </div>
+
+    <div class="actions">
+        <button onclick="startTTS()" id="startBtn">▶️ Start Streaming</button>
+        <button onclick="stopTTS()" id="stopBtn" disabled>⛔ Stop</button>
+        <button onclick="downloadAudio()">⬇️ 下载音频</button>
+
+    </div>
+
+    <textarea id="batchText" placeholder="每行一条文本"></textarea>
+    <button onclick="batchDownload()">📦 批量下载</button>
+
+    <div id="status">Ready</div>
+
+    <script>
+        // 音色数据配置字典
+        const voiceData = {
+            "english": [
+                {
+                    "val": "af_alloy",
+                    "label": "af_alloy"
+                },
+                {
+                    "val": "af_aoede",
+                    "label": "af_aoede"
+                },
+                {
+                    "val": "af_bella",
+                    "label": "af_bella"
+                },
+                {
+                    "val": "af_heart",
+                    "label": "af_heart"
+                },
+                {
+                    "val": "af_jessica",
+                    "label": "af_jessica"
+                },
+                {
+                    "val": "af_kore",
+                    "label": "af_kore"
+                },
+                {
+                    "val": "af_nicole",
+                    "label": "af_nicole"
+                },
+                {
+                    "val": "af_nova",
+                    "label": "af_nova"
+                },
+                {
+                    "val": "af_river",
+                    "label": "af_river"
+                },
+                {
+                    "val": "af_sarah",
+                    "label": "af_sarah"
+                },
+                {
+                    "val": "af_sky",
+                    "label": "af_sky"
+                },
+                {
+                    "val": "am_adam",
+                    "label": "am_adam"
+                },
+                {
+                    "val": "am_echo",
+                    "label": "am_echo"
+                },
+                {
+                    "val": "am_eric",
+                    "label": "am_eric"
+                },
+                {
+                    "val": "am_fenrir",
+                    "label": "am_fenrir"
+                },
+                {
+                    "val": "am_liam",
+                    "label": "am_liam"
+                },
+                {
+                    "val": "am_michael",
+                    "label": "am_michael"
+                },
+                {
+                    "val": "am_onyx",
+                    "label": "am_onyx"
+                },
+                {
+                    "val": "am_puck",
+                    "label": "am_puck"
+                },
+                {
+                    "val": "am_santa",
+                    "label": "am_santa"
+                },
+                {
+                    "val": "bf_alice",
+                    "label": "bf_alice"
+                },
+                {
+                    "val": "bf_emma",
+                    "label": "bf_emma"
+                },
+                {
+                    "val": "bf_isabella",
+                    "label": "bf_isabella"
+                },
+                {
+                    "val": "bf_lily",
+                    "label": "bf_lily"
+                },
+                {
+                    "val": "bm_daniel",
+                    "label": "bm_daniel"
+                },
+                {
+                    "val": "bm_fable",
+                    "label": "bm_fable"
+                },
+                {
+                    "val": "bm_george",
+                    "label": "bm_george"
+                },
+                {
+                    "val": "bm_lewis",
+                    "label": "bm_lewis"
+                },
+                {
+                    "val": "ef_dora",
+                    "label": "ef_dora"
+                },
+                {
+                    "val": "em_alex",
+                    "label": "em_alex"
+                },
+                {
+                    "val": "em_santa",
+                    "label": "em_santa"
+                },
+                {
+                    "val": "ff_siwis",
+                    "label": "ff_siwis"
+                },
+                {
+                    "val": "hf_alpha",
+                    "label": "hf_alpha"
+                },
+                {
+                    "val": "hf_beta",
+                    "label": "hf_beta"
+                },
+                {
+                    "val": "hm_omega",
+                    "label": "hm_omega"
+                },
+                {
+                    "val": "hm_psi",
+                    "label": "hm_psi"
+                },
+                {
+                    "val": "if_sara",
+                    "label": "if_sara"
+                },
+                {
+                    "val": "im_nicola",
+                    "label": "im_nicola"
+                },
+                {
+                    "val": "jf_alpha",
+                    "label": "jf_alpha"
+                },
+                {
+                    "val": "jf_gongitsune",
+                    "label": "jf_gongitsune"
+                },
+                {
+                    "val": "jf_nezumi",
+                    "label": "jf_nezumi"
+                },
+                {
+                    "val": "jf_tebukuro",
+                    "label": "jf_tebukuro"
+                },
+                {
+                    "val": "jm_kumo",
+                    "label": "jm_kumo"
+                },
+                {
+                    "val": "pf_dora",
+                    "label": "pf_dora"
+                },
+                {
+                    "val": "pm_alex",
+                    "label": "pm_alex"
+                },
+                {
+                    "val": "pm_santa",
+                    "label": "pm_santa"
+                },
+                {
+                    "val": "zf_xiaobei",
+                    "label": "zf_xiaobei"
+                },
+                {
+                    "val": "zf_xiaoni",
+                    "label": "zf_xiaoni"
+                },
+                {
+                    "val": "zf_xiaoxiao",
+                    "label": "zf_xiaoxiao"
+                },
+                {
+                    "val": "zf_xiaoyi",
+                    "label": "zf_xiaoyi"
+                },
+                {
+                    "val": "zm_yunjian",
+                    "label": "zm_yunjian"
+                },
+                {
+                    "val": "zm_yunxi",
+                    "label": "zm_yunxi"
+                },
+                {
+                    "val": "zm_yunxia",
+                    "label": "zm_yunxia"
+                },
+                {
+                    "val": "zm_yunyang",
+                    "label": "zm_yunyang"
+                }
+            ],
+            "chinese": [
+                {
+                    "val": "af_maple",
+                    "label": "af_maple"
+                },
+                {
+                    "val": "af_sol",
+                    "label": "af_sol"
+                },
+                {
+                    "val": "bf_vale",
+                    "label": "bf_vale"
+                },
+                {
+                    "val": "zf_001",
+                    "label": "zf_001 (女声)"
+                },
+                {
+                    "val": "zf_002",
+                    "label": "zf_002 (女声)"
+                },
+                {
+                    "val": "zf_003",
+                    "label": "zf_003 (女声)"
+                },
+                {
+                    "val": "zf_004",
+                    "label": "zf_004 (女声)"
+                },
+                {
+                    "val": "zf_005",
+                    "label": "zf_005 (女声)"
+                },
+                {
+                    "val": "zf_006",
+                    "label": "zf_006 (女声)"
+                },
+                {
+                    "val": "zf_007",
+                    "label": "zf_007 (女声)"
+                },
+                {
+                    "val": "zf_008",
+                    "label": "zf_008 (女声)"
+                },
+                {
+                    "val": "zf_017",
+                    "label": "zf_017 (女声)"
+                },
+                {
+                    "val": "zf_018",
+                    "label": "zf_018 (女声)"
+                },
+                {
+                    "val": "zf_019",
+                    "label": "zf_019 (女声)"
+                },
+                {
+                    "val": "zf_021",
+                    "label": "zf_021 (女声)"
+                },
+                {
+                    "val": "zf_022",
+                    "label": "zf_022 (女声)"
+                },
+                {
+                    "val": "zf_023",
+                    "label": "zf_023 (女声)"
+                },
+                {
+                    "val": "zf_024",
+                    "label": "zf_024 (女声)"
+                },
+                {
+                    "val": "zf_026",
+                    "label": "zf_026 (女声)"
+                },
+                {
+                    "val": "zf_027",
+                    "label": "zf_027 (女声)"
+                },
+                {
+                    "val": "zf_028",
+                    "label": "zf_028 (女声)"
+                },
+                {
+                    "val": "zf_032",
+                    "label": "zf_032 (女声)"
+                },
+                {
+                    "val": "zf_036",
+                    "label": "zf_036 (女声)"
+                },
+                {
+                    "val": "zf_038",
+                    "label": "zf_038 (女声)"
+                },
+                {
+                    "val": "zf_039",
+                    "label": "zf_039 (女声)"
+                },
+                {
+                    "val": "zf_040",
+                    "label": "zf_040 (女声)"
+                },
+                {
+                    "val": "zf_042",
+                    "label": "zf_042 (女声)"
+                },
+                {
+                    "val": "zf_043",
+                    "label": "zf_043 (女声)"
+                },
+                {
+                    "val": "zf_044",
+                    "label": "zf_044 (女声)"
+                },
+                {
+                    "val": "zf_046",
+                    "label": "zf_046 (女声)"
+                },
+                {
+                    "val": "zf_047",
+                    "label": "zf_047 (女声)"
+                },
+                {
+                    "val": "zf_048",
+                    "label": "zf_048 (女声)"
+                },
+                {
+                    "val": "zf_049",
+                    "label": "zf_049 (女声)"
+                },
+                {
+                    "val": "zf_051",
+                    "label": "zf_051 (女声)"
+                },
+                {
+                    "val": "zf_059",
+                    "label": "zf_059 (女声)"
+                },
+                {
+                    "val": "zf_060",
+                    "label": "zf_060 (女声)"
+                },
+                {
+                    "val": "zf_067",
+                    "label": "zf_067 (女声)"
+                },
+                {
+                    "val": "zf_070",
+                    "label": "zf_070 (女声)"
+                },
+                {
+                    "val": "zf_071",
+                    "label": "zf_071 (女声)"
+                },
+                {
+                    "val": "zf_072",
+                    "label": "zf_072 (女声)"
+                },
+                {
+                    "val": "zf_073",
+                    "label": "zf_073 (女声)"
+                },
+                {
+                    "val": "zf_074",
+                    "label": "zf_074 (女声)"
+                },
+                {
+                    "val": "zf_075",
+                    "label": "zf_075 (女声)"
+                },
+                {
+                    "val": "zf_076",
+                    "label": "zf_076 (女声)"
+                },
+                {
+                    "val": "zf_077",
+                    "label": "zf_077 (女声)"
+                },
+                {
+                    "val": "zf_078",
+                    "label": "zf_078 (女声)"
+                },
+                {
+                    "val": "zf_079",
+                    "label": "zf_079 (女声)"
+                },
+                {
+                    "val": "zf_083",
+                    "label": "zf_083 (女声)"
+                },
+                {
+                    "val": "zf_084",
+                    "label": "zf_084 (女声)"
+                },
+                {
+                    "val": "zf_085",
+                    "label": "zf_085 (女声)"
+                },
+                {
+                    "val": "zf_086",
+                    "label": "zf_086 (女声)"
+                },
+                {
+                    "val": "zf_087",
+                    "label": "zf_087 (女声)"
+                },
+                {
+                    "val": "zf_088",
+                    "label": "zf_088 (女声)"
+                },
+                {
+                    "val": "zf_090",
+                    "label": "zf_090 (女声)"
+                },
+                {
+                    "val": "zf_092",
+                    "label": "zf_092 (女声)"
+                },
+                {
+                    "val": "zf_093",
+                    "label": "zf_093 (女声)"
+                },
+                {
+                    "val": "zf_094",
+                    "label": "zf_094 (女声)"
+                },
+                {
+                    "val": "zf_099",
+                    "label": "zf_099 (女声)"
+                },
+                {
+                    "val": "zm_009",
+                    "label": "zm_009 (男声)"
+                },
+                {
+                    "val": "zm_010",
+                    "label": "zm_010 (男声)"
+                },
+                {
+                    "val": "zm_011",
+                    "label": "zm_011 (男声)"
+                },
+                {
+                    "val": "zm_012",
+                    "label": "zm_012 (男声)"
+                },
+                {
+                    "val": "zm_013",
+                    "label": "zm_013 (男声)"
+                },
+                {
+                    "val": "zm_014",
+                    "label": "zm_014 (男声)"
+                },
+                {
+                    "val": "zm_015",
+                    "label": "zm_015 (男声)"
+                },
+                {
+                    "val": "zm_016",
+                    "label": "zm_016 (男声)"
+                },
+                {
+                    "val": "zm_020",
+                    "label": "zm_020 (男声)"
+                },
+                {
+                    "val": "zm_025",
+                    "label": "zm_025 (男声)"
+                },
+                {
+                    "val": "zm_029",
+                    "label": "zm_029 (男声)"
+                },
+                {
+                    "val": "zm_030",
+                    "label": "zm_030 (男声)"
+                },
+                {
+                    "val": "zm_031",
+                    "label": "zm_031 (男声)"
+                },
+                {
+                    "val": "zm_033",
+                    "label": "zm_033 (男声)"
+                },
+                {
+                    "val": "zm_034",
+                    "label": "zm_034 (男声)"
+                },
+                {
+                    "val": "zm_035",
+                    "label": "zm_035 (男声)"
+                },
+                {
+                    "val": "zm_037",
+                    "label": "zm_037 (男声)"
+                },
+                {
+                    "val": "zm_041",
+                    "label": "zm_041 (男声)"
+                },
+                {
+                    "val": "zm_045",
+                    "label": "zm_045 (男声)"
+                },
+                {
+                    "val": "zm_050",
+                    "label": "zm_050 (男声)"
+                },
+                {
+                    "val": "zm_052",
+                    "label": "zm_052 (男声)"
+                },
+                {
+                    "val": "zm_053",
+                    "label": "zm_053 (男声)"
+                },
+                {
+                    "val": "zm_054",
+                    "label": "zm_054 (男声)"
+                },
+                {
+                    "val": "zm_055",
+                    "label": "zm_055 (男声)"
+                },
+                {
+                    "val": "zm_056",
+                    "label": "zm_056 (男声)"
+                },
+                {
+                    "val": "zm_057",
+                    "label": "zm_057 (男声)"
+                },
+                {
+                    "val": "zm_058",
+                    "label": "zm_058 (男声)"
+                },
+                {
+                    "val": "zm_061",
+                    "label": "zm_061 (男声)"
+                },
+                {
+                    "val": "zm_062",
+                    "label": "zm_062 (男声)"
+                },
+                {
+                    "val": "zm_063",
+                    "label": "zm_063 (男声)"
+                },
+                {
+                    "val": "zm_064",
+                    "label": "zm_064 (男声)"
+                },
+                {
+                    "val": "zm_065",
+                    "label": "zm_065 (男声)"
+                },
+                {
+                    "val": "zm_066",
+                    "label": "zm_066 (男声)"
+                },
+                {
+                    "val": "zm_068",
+                    "label": "zm_068 (男声)"
+                },
+                {
+                    "val": "zm_069",
+                    "label": "zm_069 (男声)"
+                },
+                {
+                    "val": "zm_080",
+                    "label": "zm_080 (男声)"
+                },
+                {
+                    "val": "zm_081",
+                    "label": "zm_081 (男声)"
+                },
+                {
+                    "val": "zm_082",
+                    "label": "zm_082 (男声)"
+                },
+                {
+                    "val": "zm_089",
+                    "label": "zm_089 (男声)"
+                },
+                {
+                    "val": "zm_091",
+                    "label": "zm_091 (男声)"
+                },
+                {
+                    "val": "zm_095",
+                    "label": "zm_095 (男声)"
+                },
+                {
+                    "val": "zm_096",
+                    "label": "zm_096 (男声)"
+                },
+                {
+                    "val": "zm_097",
+                    "label": "zm_097 (男声)"
+                },
+                {
+                    "val": "zm_098",
+                    "label": "zm_098 (男声)"
+                },
+                {
+                    "val": "zm_100",
+                    "label": "zm_100 (男声)"
+                }
+            ]
+        };
+
+        // 动态更新发音人下拉框
+        function updateVoices() {
+            const lang = document.getElementById("lang").value;
+            const voiceSelect = document.getElementById("voice");
+            voiceSelect.innerHTML = ""; // 清空现有选项
+
+            const isChinese = (lang === "z");
+            const targetVoices = isChinese ? voiceData.chinese : voiceData.english;
+
+            targetVoices.forEach(v => {
+                const opt = document.createElement("option");
+                opt.value = v.val;
+                opt.innerText = v.label;
+                voiceSelect.appendChild(opt);
+            });
+        }
+
+        // 页面加载时初始化一次
+        window.onload = updateVoices;
+
+        // --- 以下为原有的 WebSocket 音频处理代码 ---
+        let ws;
+        let audioContext;
+        let nextStartTime = 0;
+
+        function initAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        async function playAudioChunk(arrayBuffer) {
+            try {
+                const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                const source = audioContext.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(audioContext.destination);
+
+                const currentTime = audioContext.currentTime;
+                if (nextStartTime < currentTime) {
+                    nextStartTime = currentTime;
+                }
+
+                source.start(nextStartTime);
+                nextStartTime += audioBuffer.duration;
+            } catch (e) {
+                console.error("Error decoding audio chunk", e);
+            }
+        }
+
+        function setStatus(text) {
+            document.getElementById("status").innerText = text;
+        }
+
+        function startTTS() {
+            initAudioContext();
+            nextStartTime = audioContext.currentTime;
+
+            const text = document.getElementById("text").value;
+            const voice = document.getElementById("voice").value;
+            const lang = document.getElementById("lang").value;
+            const speed = parseFloat(document.getElementById("speed").value);
+
+            document.getElementById("startBtn").disabled = true;
+            document.getElementById("stopBtn").disabled = false;
+            setStatus("Connecting to WebSocket...");
+
+            ws = new WebSocket("ws://127.0.0.1:8000/ws/tts");
+
+            ws.onopen = () => {
+                setStatus("Streaming...");
+                ws.send(JSON.stringify({ text, voice, lang, speed }));
+            };
+
+            ws.onmessage = async (event) => {
+                if (typeof event.data === "string") {
+                    if (event.data === "DONE") {
+                        setStatus("Stream complete.");
+                        ws.close();
+                    }
+                    return;
+                }
+
+                const arrayBuffer = await event.data.arrayBuffer();
+                await playAudioChunk(arrayBuffer);
+            };
+
+            ws.onerror = (error) => {
+                console.error("WebSocket Error:", error);
+                setStatus("Error occurred.");
+                resetUI();
+            };
+
+            ws.onclose = () => {
+                if (document.getElementById("status").innerText !== "Stream complete.") {
+                    setStatus("Disconnected.");
+                }
+                resetUI();
+            };
+        }
+
+        function stopTTS() {
+            if (ws) ws.close();
+            if (audioContext) {
+                audioContext.close().then(() => { audioContext = null; });
+            }
+            setStatus("Stopped.");
+            resetUI();
+        }
+
+        async function downloadAudio() {
+            const text = document.getElementById("text").value;
+            const voice = document.getElementById("voice").value;
+            const lang = document.getElementById("lang").value;
+            const speed = document.getElementById("speed").value;
+
+            const res = await fetch("http://127.0.0.1:8000/tts/download", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text, voice, lang, speed })
+            });
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "tts.wav";
+            a.click();
+        }
+
+        async function batchDownload() {
+            const raw = document.getElementById("batchText").value;
+            const texts = raw.split("\n").filter(t => t.trim() !== "");
+
+            const voice = document.getElementById("voice").value;
+            const lang = document.getElementById("lang").value;
+            const speed = document.getElementById("speed").value;
+
+            const res = await fetch("http://127.0.0.1:8000/tts/batch", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ texts, voice, lang, speed })
+            });
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "tts_batch.zip";
+            a.click();
+        }
+
+        function resetUI() {
+            document.getElementById("startBtn").disabled = false;
+            document.getElementById("stopBtn").disabled = true;
+        }
+    </script>
+</body>
+
+</html>

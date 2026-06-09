@@ -1,0 +1,4 @@
+__pycache__/
+kokoro_env/
+kokoro-model/
+kokoro-zh-model/
